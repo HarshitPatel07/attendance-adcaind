@@ -29,7 +29,7 @@ PAGES.requests = async () => {
   const [a, b, me] = await Promise.all([api('month', { month: now }), api('month', { month: d.toISOString().slice(0, 7) }), api('me')]);
   missed = [...b.rows, ...a.rows].filter(r => r.status === 'Missed').reverse();
   $('reqEntry').replaceChildren(...missed.map(r => Object.assign(el('option', '', `${r.date}, in ${r.timeIn}, ${r.assignment}`), { value: r.id })));
-  $('reqWho').hidden = me.recent.length > 0;
+  $('reqWho').hidden = me.recent.length > 0 || !!me.profile;
   list('myReq', a.requests.map(r => el('li', '', el('div', '', r.type + ': ' + span(r), el('small', '', r.reason), r.note ? el('small', '', 'Admin: ' + r.note) : null), tag(r.status))), 'You have not sent any request.');
   if (!$('reqFrom').value) $('reqFrom').value = $('reqTo').value = today();
   kind(); show('requests');
@@ -47,9 +47,23 @@ onSubmit('reqForm', async () => {
   toast('Request sent for approval.');
 });
 
-/* my login: devices where this person is logged in */
+/* my profile: name and employee ID, filled once, and the devices where this person is logged in */
+function fillProfile() {
+  const p = S.me.profile, old = p || S.me.recent[0] || {};
+  $('profTitle').textContent = p ? 'My details' : 'Fill your details once';
+  $('profNote').textContent = p ? 'These details are used for every Time In. Change them here if something is wrong.' : 'We will remember them, so you will not be asked again at Time In.';
+  $('profName').value = old.name || ''; $('profCode').value = old.code || '';
+}
+function openProfile() { fillProfile(); $('accCard').hidden = true; show('account'); }
+onSubmit('profForm', async () => {
+  const first = !S.me.profile;
+  S.me.profile = (await api('profileSave', { name: $('profName').value, code: $('profCode').value })).profile;
+  if (first) await home(); else { fillProfile(); $('whoName').textContent = S.me.profile.name; }
+  toast('Profile saved.');
+});
 PAGES.account = async () => {
   const a = await api('sessions');
+  fillProfile(); $('accCard').hidden = false;
   $('accEmail').textContent = a.email;
   $('accRule').textContent = `You can stay logged in on ${a.max} devices. A new login removes the oldest one. A login ends after ${a.days} days, or after ${a.idle} days without use.`;
   list('devices', a.list.map(s => {

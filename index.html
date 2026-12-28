@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#00562a">
 <title>Agarwal & Dhandhania Attendance Portal</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body class="out booting">
 <div id="boot" role="status">
@@ -30,7 +30,7 @@
     <button data-go="home" data-wait="Loading home...">Home</button>
     <button data-go="mine" data-wait="Loading your attendance...">My attendance</button>
     <button data-go="requests" data-wait="Loading requests...">Requests</button>
-    <button data-go="account" data-wait="Loading your account...">My login</button>
+    <button data-go="account" data-wait="Loading your profile...">My profile</button>
     <div id="adminNav" hidden>
       <p>Admin</p>
       <button data-go="dash" data-wait="Loading overview...">Overview</button>
@@ -79,11 +79,8 @@
       <h1 id="entryTitle"></h1>
       <div id="gps" class="gps" role="status"></div>
       <button type="button" id="gpsRetry" class="link" hidden>Get location again</button>
-      <div class="two">
-        <label>Name<input id="name" maxlength="80" autocomplete="name" required></label>
-        <label>Employee ID<input id="emp" maxlength="20" placeholder="AD-1234" required></label>
-      </div>
-      <label>Assignment<input id="assignment" maxlength="120" required></label>
+      <p class="me"><span><b id="meName"></b><small id="meCode"></small></span></p>
+      <label>Assignment<input id="assignment" maxlength="120" list="oldJobs" autocomplete="off" required></label><datalist id="oldJobs"></datalist>
       <label>Location (from GPS)<textarea id="location" rows="3" maxlength="250" required readonly></textarea></label>
       <label>SER No<input id="ser" maxlength="40" placeholder="Leave blank if there is none"></label>
       <label class="tick"><input id="half" type="checkbox"> I am specifically taking a half day</label>
@@ -131,8 +128,16 @@
   </section>
 
   <section id="account" hidden>
-    <h1>My login</h1>
-    <div class="card"><h2 id="accEmail"></h2><p class="note" id="accRule"></p><ul id="devices" class="rows"></ul>
+    <h1>My profile</h1>
+    <form id="profForm" class="card">
+      <h2 id="profTitle"></h2><p class="note" id="profNote"></p>
+      <div class="two">
+        <label>Name<input id="profName" maxlength="80" autocomplete="name" required></label>
+        <label>Employee ID<input id="profCode" maxlength="20" placeholder="AD-1234" autocomplete="off" required></label>
+      </div>
+      <button data-wait="Saving your profile...">Save profile</button>
+    </form>
+    <div class="card" id="accCard"><h2>My logins</h2><p id="accEmail"></p><p class="note" id="accRule"></p><ul id="devices" class="rows"></ul>
       <button id="endOthers" class="second" data-wait="Logging out the other device...">Log out from all other devices</button></div>
   </section>
 
@@ -171,11 +176,11 @@
     <ul id="appList" class="rows cards"></ul>
   </section>
 </main>
-<script src="config.js?v=5"></script>
-<script src="app.js?v=5"></script>
-<script src="capture.js?v=5"></script>
-<script src="pages.js?v=5"></script>
-<script src="gate.js?v=5"></script>
-<script src="admin.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="app.js?v=6"></script>
+<script src="capture.js?v=6"></script>
+<script src="pages.js?v=6"></script>
+<script src="gate.js?v=6"></script>
+<script src="admin.js?v=6"></script>
 </body>
 </html>

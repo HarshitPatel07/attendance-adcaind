@@ -1,14 +1,15 @@
 'use strict';
 /* form */
 $('start').addEventListener('click', () => {
-  const o = S.me.open, saved = JSON.parse(localStorage.getItem('att_who') || '{}');
+  const o = S.me.open, who = o || S.me.profile;
+  if (!who) return openProfile();
   S.type = o ? 'OUT' : 'IN';
   $('entryTitle').textContent = o ? 'Time Out details' : 'Time In details';
-  $('name').value = o ? o.name : saved.name || '';
-  $('emp').value = o ? o.code : saved.code || '';
+  $('meName').textContent = who.name; $('meCode').textContent = 'Employee ID ' + who.code;
+  $('oldJobs').replaceChildren(...[...new Set(S.me.recent.map(r => r.assignment))].map(a => Object.assign(el('option'), { value: a })));
   $('assignment').value = o ? o.assignment : '';
   $('ser').value = o ? o.ser : '';
-  ['name', 'emp', 'assignment', 'ser'].forEach(i => { $(i).readOnly = !!o; });
+  ['assignment', 'ser'].forEach(i => { $(i).readOnly = !!o; });
   $('half').checked = false;
   say(''); show('entry'); startGps();
 });
@@ -75,8 +76,7 @@ async function openCamera() {
   show('camera'); S.stream = stream; $('video').srcObject = stream; await $('video').play();
 }
 onSubmit('entryForm', async () => {
-  S.form = { name: $('name').value, code: $('emp').value, assignment: $('assignment').value, location: $('location').value, ser: $('ser').value, half: $('half').checked };
-  if (S.type === 'IN') localStorage.setItem('att_who', JSON.stringify({ name: S.form.name, code: S.form.code }));
+  S.form = { assignment: $('assignment').value, location: $('location').value, ser: $('ser').value, half: $('half').checked };
   await openCamera();
 });
 onClick('shoot', async () => {

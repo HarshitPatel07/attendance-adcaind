@@ -110,8 +110,8 @@ document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', 
 async function home() {
   const [me, m] = await Promise.all([api('me'), api('month', { month: today().slice(0, 7) })]);
   S.me = me;
-  const o = me.open, name = me.recent[0] ? me.recent[0].name : '';
-  $('whoName').textContent = me.email; $('adminNav').hidden = !me.admin;
+  const o = me.open, name = me.profile ? me.profile.name : me.recent[0] ? me.recent[0].name : '';
+  $('whoName').textContent = name || me.email; $('adminNav').hidden = !me.admin;
   $('hello').textContent = name ? `Welcome, ${name}` : 'Welcome';
   $('todayText').textContent = new Date().toLocaleDateString('en-IN', { ...ZONE, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $('state').textContent = o ? `Timed in since ${o.timeIn} (${o.date}) for ${o.assignment}.` : 'You are not timed in.';
@@ -119,6 +119,8 @@ async function home() {
   const days = new Set(m.rows.map(r => r.day)).size, mins = m.rows.reduce((a, r) => a + r.minutes, 0);
   tiles('myTiles', [[days, 'Days present this month'], [hours(mins), 'Hours this month'], [m.rows.filter(r => r.status === 'Missed').length, 'Missed Time Out'], [m.requests.filter(r => r.status === 'Pending').length, 'Requests pending']]);
   list('recent', me.recent.map(r => el('li', '', el('div', '', `${r.date}: ${r.timeIn} to ${r.timeOut || '...'}`, el('small', '', r.assignment)), tag(r.status))), 'No entries yet. Press Time In to start.');
+  // First login: the profile is filled once. An admin may skip it until the first Time In.
+  if (!me.profile && !me.open && !me.admin) return openProfile();
   show('home');
 }
 PAGES.home = home;

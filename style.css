@@ -128,3 +128,5 @@ body.out #loader{background:rgba(3,69,32,.7)}
 #gate h2{font-size:1.35rem;margin:14px 0 8px}#gate p{margin:0 0 18px}
 input[type=date],input[type=month],input[type=time]{cursor:pointer}
 input,select{height:48px}.tick input{height:21px}
+.me{margin:14px 0 4px;padding:12px 14px;background:#f3f6f3;border-left:4px solid var(--orange)}
+.me b,.me small{display:block}
