@@ -42,13 +42,28 @@ let toastTimer;
 function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4000); }
 function say(t) { $('msg').textContent = t || ''; $('msg').hidden = !t; if (t) $('msg').scrollIntoView({ block: 'nearest' }); }
 
+// When many people press at the same time, the request is repeated by itself after a short random wait.
+// REPEAT lists what is safe to send again even if the first answer got lost.
+const REPEAT = ['home', 'month', 'address', 'stamp', 'submit', 'sessions', 'dashboard', 'adminList', 'adminRequests', 'profileSave'];
 async function api(action, data) {
+  const until = Date.now() + (action === 'submit' ? 300000 : 60000);      // a selfie may wait up to 5 minutes for its turn
+  for (let i = 0; ; i++) {
+    try { return await once(action, data); }
+    catch (e) {
+      const again = Date.now() < until && (e.code === 'BUSY' || (e.lost && navigator.onLine && REPEAT.includes(action)));
+      if (!again) throw e;
+      if (waits) $('loaderText').textContent = 'Many people are using the portal now. Please wait and keep this page open, your request is in the queue...';
+      await new Promise(ok => setTimeout(ok, 1000 + Math.random() * 2500 * Math.min(i + 1, 4)));
+    }
+  }
+}
+async function once(action, data) {
   let r;
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 60000);
   try {
     const res = await fetch(window.API_URL, { method: 'POST', signal: stop.signal, body: JSON.stringify({ action, token: S.token, ...data }) });
     r = await res.json();
-  } catch (e) { throw new Error('No connection to the server. Check your internet and try again.'); }
+  } catch (e) { throw Object.assign(new Error('No connection to the server. Check your internet and try again.'), { lost: true }); }
   finally { clearTimeout(timer); }
   if (r.ok) return r;
   if (r.code === 'LOGIN') endSession();
@@ -108,7 +123,7 @@ document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', 
 
 /* home */
 async function home() {
-  const [me, m] = await Promise.all([api('me'), api('month', { month: today().slice(0, 7) })]);
+  const me = await api('home'), m = me;
   S.me = me;
   const o = me.open, name = me.profile ? me.profile.name : me.recent[0] ? me.recent[0].name : '';
   $('whoName').textContent = name || me.email; $('adminNav').hidden = !me.admin;

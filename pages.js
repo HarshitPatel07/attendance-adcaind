@@ -26,7 +26,7 @@ async function loadMonth() {
 let missed = [];
 PAGES.requests = async () => {
   const now = today().slice(0, 7), d = new Date(now + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 1);
-  const [a, b, me] = await Promise.all([api('month', { month: now }), api('month', { month: d.toISOString().slice(0, 7) }), api('me')]);
+  const [a, b] = await Promise.all([api('month', { month: now }), api('month', { month: d.toISOString().slice(0, 7) })]), me = S.me;
   missed = [...b.rows, ...a.rows].filter(r => r.status === 'Missed').reverse();
   $('reqEntry').replaceChildren(...missed.map(r => Object.assign(el('option', '', `${r.date}, in ${r.timeIn}, ${r.assignment}`), { value: r.id })));
   $('reqWho').hidden = me.recent.length > 0 || !!me.profile;
