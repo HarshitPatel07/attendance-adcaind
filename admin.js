@@ -45,10 +45,7 @@ $('csv').onclick = () => {
     return '"' + v.replace(/"/g, '""') + '"';
   };
   const lines = [[...S.head, 'Date'].map(h => q(h)), ...found().map(r => [...r.cells.map((v, i) => q(v, i === 14)), q(r.date)])];
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.map(l => l.join(',')).join('\r\n')], { type: 'text/csv' }));
-  a.download = `Attendance ${$('from').value} to ${$('to').value}.csv`; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  giveFile(new Blob(['\ufeff' + lines.map(l => l.join(',')).join('\r\n')], { type: 'text/csv' }), `Attendance ${$('from').value} to ${$('to').value}.csv`);
 };
 
 /* employees */

@@ -16,9 +16,8 @@ $('start').addEventListener('click', () => {
 
 /* GPS: compulsory, taken fresh for each selfie */
 const GPS_GOOD = 50, GPS_WAIT = 12000, GPS_FRESH = 30000;
-const GPS_OFF = 'Location is compulsory. Turn on Location on your phone, allow it for this site in the browser settings, then tap "Get location again".';
 let gpsStop = null;
-function stopGps() { if (gpsStop) gpsStop(); gpsStop = null; }
+function stopGps() { if (gpsStop) gpsStop(); }
 
 // Takes several readings and returns the most accurate: at once when it is good, otherwise after 12 seconds.
 function locate(progress) {
@@ -26,16 +25,17 @@ function locate(progress) {
   return new Promise((ok, no) => {
     if (!navigator.geolocation) return no(new Error('This phone or browser has no GPS. Attendance cannot be marked here.'));
     let best = null, watch = null, ended = false;
-    const end = fn => { if (ended) return; ended = true; clearTimeout(soon); clearTimeout(late); navigator.geolocation.clearWatch(watch); fn(); };
+    const end = fn => { if (ended) return; ended = true; gpsStop = null; clearTimeout(soon); clearTimeout(late); navigator.geolocation.clearWatch(watch); fn(); };
     const soon = setTimeout(() => { if (best) end(() => ok(best)); }, GPS_WAIT);
     const late = setTimeout(() => end(() => best ? ok(best) : no(new Error('Location was not found. Turn on GPS or move to an open place, then try again.'))), 30000);
     gpsStop = () => end(() => no(Object.assign(new Error('stopped'), { stopped: true })));
     watch = navigator.geolocation.watchPosition(p => {
       const r = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() };
+      gateGood();
       if (!best || r.acc <= best.acc) best = r;
       if (progress) progress(best.acc);
       if (best.acc <= GPS_GOOD) end(() => ok(best));
-    }, e => { if (e.code === 1) end(() => no(new Error(GPS_OFF))); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 25000 });
+    }, e => { if (e.code === 1) end(() => no(new Error('Location is compulsory. ' + allowHelp('Location', 'Get location again')))); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 25000 });
     if (ended) navigator.geolocation.clearWatch(watch);
   });
 }
@@ -69,12 +69,30 @@ async function freshGps() {
 /* camera */
 function stopCamera() { if (S.stream) S.stream.getTracks().forEach(t => t.stop()); S.stream = null; $('video').srcObject = null; }
 async function openCamera() {
+  const media = navigator.mediaDevices, v = $('video'), from = SECTIONS.find(s => !$(s).hidden);
+  if (!media || !media.getUserMedia) throw new Error('This browser cannot open the camera. ' + allowHelp('Camera', 'the button'));
+  stopCamera();
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } } });
-  } catch (e) { throw new Error('Camera could not open. Please allow the camera for this site and try again.'); }
-  show('camera'); S.stream = stream; $('video').srcObject = stream; await $('video').play();
+    try { stream = await media.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } } }); }
+    catch (e) { if (e.name === 'NotAllowedError' || e.name === 'NotFoundError') throw e; stream = await media.getUserMedia({ audio: false, video: true }); }
+  } catch (e) {
+    throw new Error(e.name === 'NotFoundError' ? 'No camera was found on this device.'
+      : e.name === 'NotReadableError' ? 'The camera is being used by another app. Close that app, then try again.'
+      : 'The camera is not allowed. ' + allowHelp('Camera', 'the button'));
+  }
+  if ($(from).hidden) return stream.getTracks().forEach(t => t.stop());      // the person left this page meanwhile
+  show('camera'); S.stream = stream; v.srcObject = stream;
+  // Some iPhones refuse or never confirm play(): the picture itself is what counts.
+  v.play().catch(() => {});
+  for (let i = 0; i < 40 && !v.videoWidth; i++) await new Promise(ok => setTimeout(ok, 100));
 }
+// iPhone switches the camera off when the person leaves the browser: open it again on return.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || $('camera').hidden || !S.stream || $('shoot').disabled) return;
+  if (S.stream.getVideoTracks().every(t => t.readyState === 'live' && !t.muted)) return $('video').play().catch(() => {});
+  busy($('shoot'), openCamera);
+});
 onSubmit('entryForm', async () => {
   S.form = { assignment: $('assignment').value, location: $('location').value, ser: $('ser').value, half: $('half').checked };
   await openCamera();
@@ -88,7 +106,7 @@ onClick('shoot', async () => {
   v.pause();                                        // keep the captured picture on screen while waiting
   let r;
   try { await freshGps(); r = await api('stamp', { ...S.form, ...S.pos, type: S.type }); }
-  catch (e) { v.play(); throw e; }
+  catch (e) { v.play().catch(() => {}); throw e; }
   S.ticket = r.ticket; S.image = drawStamp(c, r.stamp);
   $('photo').src = S.image; show('preview');
 });
@@ -136,4 +154,7 @@ onClick('send', async () => {
     throw e;
   }
 });
-$('saveCopy').onclick = () => { const a = document.createElement('a'); a.href = S.image; a.download = `Time ${S.type}.jpg`; a.click(); };
+$('saveCopy').onclick = () => {
+  const raw = atob(S.image.split(',')[1]), bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
+  giveFile(new Blob([bytes], { type: 'image/jpeg' }), `Time ${S.type}.jpg`);
+};
