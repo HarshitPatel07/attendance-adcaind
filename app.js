@@ -1,10 +1,12 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const SECTIONS = [...document.querySelectorAll('main > section')].map(s => s.id);
-const S = { token: localStorage.getItem('att_token') || '', me: null, type: '', pos: null, stream: null, form: null, ticket: '', image: '', rows: [], head: [] };
+// Phones with cookies blocked refuse storage: the portal then works until the page is closed.
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { /* not saved */ } } };
+const S = { token: store.get('att_token') || '', me: null, type: '', pos: null, stream: null, form: null, ticket: '', image: '', rows: [], head: [] };
 const PAGES = {};                                   // page id -> loader, filled by pages.js and admin.js
 const ZONE = { timeZone: 'Asia/Kolkata' };
-const today = () => new Date().toLocaleDateString('en-CA', ZONE);
+const today = () => new Date(Date.now() + 198e5).toISOString().slice(0, 10);     // India date, written the same way on every phone
 const dmy = d => d ? d.split('-').reverse().join('-') : '';
 const hours = m => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
 const LABEL = { OUT: 'Completed', IN: 'Timed in', Missed: 'Missed Time Out', Leave: 'On leave', 'Not marked': 'Not marked', Pending: 'Pending', Approved: 'Approved', Rejected: 'Rejected' };
@@ -74,7 +76,7 @@ function endSession(forget) {
   const now = SECTIONS.find(s => !$(s).hidden);
   S.resume = !forget && S.me && ['entry', 'camera', 'preview'].includes(now) ? { page: now === 'preview' ? 'preview' : 'entry', email: S.me.email } : S.resume && !forget ? S.resume : null;
   setToken(''); S.me = null; S.rows = []; people = [];
-  if (forget) { localStorage.removeItem('att_who'); S.form = null; S.image = ''; S.ticket = ''; }
+  if (forget) { store.set('att_who'); S.form = null; S.image = ''; S.ticket = ''; }
   $('adminNav').hidden = true; resetLogin(); show('login');
 }
 // Log in or out in one tab: the other open tabs follow.
@@ -84,7 +86,7 @@ function deviceName() {
   const b = /Edg/.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Chrome|CriOS/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : 'Browser';
   return b + ' on ' + (os ? os[0] : 'unknown device');
 }
-function setToken(t) { S.token = t; t ? localStorage.setItem('att_token', t) : localStorage.removeItem('att_token'); }
+function setToken(t) { S.token = t; store.set('att_token', t); }
 
 // Runs one action per button: disables it while working and shows any error.
 async function busy(btn, fn) {
@@ -106,15 +108,17 @@ onSubmit('codeForm', async () => {
   resetLogin(); await home();
   const back = S.resume; S.resume = null;
   if (back && back.email === S.me.email) { show(back.page); if (back.page === 'entry') startGps(); else toast('Welcome back. Your selfie is still here.'); }
-  else { S.image = ''; S.ticket = ''; localStorage.removeItem('att_who'); }
+  else { S.image = ''; S.ticket = ''; store.set('att_who'); }
   if (S.me.admin) loadDash().catch(() => {});
 });
 function resetLogin() { $('mailForm').hidden = false; $('codeForm').hidden = true; }
 $('otherMail').onclick = () => { say(''); resetLogin(); };
-onClick('logout', async () => { try { await api('logout'); } catch (e) { /* log out here even without internet */ } endSession(true); });
+async function logOut() { try { await api('logout'); } catch (e) { /* log out here even without internet */ } endSession(true); }
+onClick('logout', logOut);
 
 /* date, month and time boxes: a tap anywhere opens the picker, not only on the small icon */
 document.querySelectorAll('input[type=date], input[type=month], input[type=time]').forEach(i => i.addEventListener('click', () => {
+  if (IOS) return;                                   // iPhone opens its own picker on tap
   try { i.showPicker(); } catch (e) { /* older browser: its own icon still works */ }
 }));
 
@@ -142,3 +146,15 @@ PAGES.home = home;
 onClick('toHome', home);
 onClick('again', home);
 document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => busy(b, home)));
+
+// Gives a file to the person. iPhone does not download reliably from a page, so its share sheet is used there (Save Image, Save to Files).
+async function giveFile(blob, name) {
+  const file = new File([blob], name, { type: blob.type });
+  if (IOS && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { return await navigator.share({ files: [file] }); }
+    catch (e) { if (e.name === 'AbortError') return; }        // closed by the person
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}

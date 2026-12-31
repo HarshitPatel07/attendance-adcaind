@@ -130,3 +130,13 @@ input[type=date],input[type=month],input[type=time]{cursor:pointer}
 input,select{height:48px}.tick input{height:21px}
 .me{margin:14px 0 4px;padding:12px 14px;background:#f3f6f3;border-left:4px solid var(--orange)}
 .me b,.me small{display:block}
+/* iPhone: boxes under 16px make the page zoom in on tap and push buttons off the screen */
+input,textarea,select{font-size:16px;min-width:0;max-width:100%}
+input[type=date],input[type=month],input[type=time]{-webkit-appearance:none;appearance:none}
+input::-webkit-date-and-time-value{text-align:left;min-height:1.5em}
+button,a,select,input{touch-action:manipulation}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@supports(height:100dvh){body.out main{min-height:100dvh}}
+#gate{overflow:auto}#gate>div{margin:auto;overflow-wrap:anywhere}
+/* Safari cuts the text of its own select box, so the box and arrow are drawn here */
+select{-webkit-appearance:none;appearance:none;padding:0 38px 0 12px;line-height:46px;text-overflow:ellipsis;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231d2822' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center}
